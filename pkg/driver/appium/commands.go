@@ -351,9 +351,20 @@ func (d *Driver) waitForKeyboardFocus(elementID string) {
 // findFocusedElementID finds the element with keyboard focus on iOS.
 // Polls up to 1s for an element with hasKeyboardFocus == true.
 func (d *Driver) findFocusedElementID() string {
+	// hasKeyboardFocus is unreliable on some cloud WDAs (Sauce returns no match
+	// and maestro-runner otherwise falls back to a bogus element id "0"), so also
+	// locate the input by element type. Prefer a secure field (password) when
+	// present, else the first text field.
+	preds := []string{
+		"hasKeyboardFocus == true",
+		`type == "XCUIElementTypeSecureTextField"`,
+		`type == "XCUIElementTypeTextField"`,
+	}
 	for i := 0; i < 10; i++ {
-		if id, err := d.client.FindElement("-ios predicate string", "hasKeyboardFocus == true"); err == nil && id != "" {
-			return id
+		for _, p := range preds {
+			if id, err := d.client.FindElement("-ios predicate string", p); err == nil && id != "" && id != "0" {
+				return id
+			}
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
